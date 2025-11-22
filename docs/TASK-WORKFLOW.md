@@ -50,50 +50,128 @@
 
 #### Шаг 2: Генерация задач (`/speckit.tasks`)
 
+**Это АВТОМАТИЧЕСКАЯ генерация tasks.md на основе дизайн-артефактов!**
+
 **Входные файлы:**
-- `plan.md` - технический план
-- `spec.md` - спецификация с user stories (P1, P2, P3...)
-- `data-model.md` (опционально)
-- `contracts/` (опционально)
-- `research.md` (опционально)
-- `.specify/templates/tasks-template.md` - шаблон
+- `plan.md` - технический план (ОБЯЗАТЕЛЬНО)
+- `spec.md` - спецификация с user stories P1, P2, P3... (ОБЯЗАТЕЛЬНО)
+- `data-model.md` (опционально) - сущности
+- `contracts/` (опционально) - API контракты
+- `research.md` (опционально) - технические решения
+- `.specify/templates/tasks-template.md` - ШАБЛОН для генерации
 
 **Что происходит:**
-1. Запускает `.specify/scripts/bash/check-prerequisites.sh` для проверки
-2. Загружает дизайн-документы из FEATURE_DIR
-3. Анализирует user stories из `spec.md` (P1, P2, P3...)
-4. Создаёт фазы реализации:
-   - **Phase 1: Setup** - инициализация проекта
-   - **Phase 2: Foundational** - блокирующие зависимости для всех stories
-   - **Phase 3+: User Stories** - по одной фазе на каждую story (в порядке приоритета)
-   - **Final Phase: Polish** - кросс-функциональные улучшения
-5. Для каждой story генерирует задачи:
-   - Тесты (если запрошены TDD)
-   - Модели (из data-model.md)
-   - Сервисы (бизнес-логика)
-   - Эндпоинты/UI (из contracts/)
-6. Помечает параллельные задачи тегом `[P]`
-7. Генерирует граф зависимостей между stories
 
-**Формат задачи:**
-```
-- [ ] [T001] [P?] [US1?] Описание задачи в путь/к/файлу.ts
-      └─┬─┘ └┬┘ └┬┘ └─────────┬─────────────────────┘
-        │    │   │            └─ Описание с точным путём
-        │    │   └─ Story label (US1, US2...) - только для фазы user story
-        │    └─ [P] если параллельна (разные файлы, нет зависимостей)
-        └─ Task ID (T001, T002...)
+1. **Подготовка:**
+   - Запускает `.specify/scripts/bash/check-prerequisites.sh --json --require-tasks --include-tasks`
+   - Получает FEATURE_DIR и список доступных документов
+   - Загружает все дизайн-документы
+
+2. **Анализ User Stories из spec.md:**
+   ```markdown
+   spec.md содержит:
+   - P1 (высокий приоритет): User Story 1 - Регистрация пользователей
+   - P2 (средний): User Story 2 - Аутентификация
+   - P3 (низкий): User Story 3 - Профиль пользователя
+   ```
+
+3. **Извлечение сущностей из data-model.md:**
+   ```markdown
+   User, Session, Profile → какая story их использует?
+   ```
+
+4. **Извлечение эндпоинтов из contracts/:**
+   ```yaml
+   /api/users POST → User Story 1
+   /api/auth/login POST → User Story 2
+   /api/profile GET → User Story 3
+   ```
+
+5. **Генерация tasks.md по фазам:**
+
+```markdown
+## Phase 0: Planning (автоматически добавляется)
+- [ ] P001 Анализ задач и определение необходимых агентов
+- [ ] P002 Создание недостающих агентов через meta-agent-v3
+- [ ] P003 Назначение исполнителей (MAIN/существующие/новые агенты)
+- [ ] P004 Решение исследовательских задач
+
+## Phase 1: Setup
+- [ ] T001 Создать структуру проекта
+- [ ] T002 Инициализировать Node.js с Next.js
+- [ ] T003 [P] Настроить линтеры и форматтеры
+
+## Phase 2: Foundational (блокирующие зависимости)
+- [ ] T004 Настроить БД схему и миграции
+- [ ] T005 [P] Реализовать auth middleware
+- [ ] T006 [P] Настроить API роутинг
+
+## Phase 3: User Story 1 - Регистрация (P1) MVP
+**Goal**: Пользователь может зарегистрироваться в системе
+**Independent Test**: Создать юзера через POST /api/users
+
+### Implementation for User Story 1
+- [ ] T007 [P] [US1] Create User model in src/models/user.ts
+- [ ] T008 [US1] Implement UserService in src/services/user.ts
+- [ ] T009 [US1] Create POST /api/users endpoint in src/app/api/users/route.ts
+- [ ] T010 [US1] Add validation and error handling
+
+## Phase 4: User Story 2 - Аутентификация (P2)
+**Goal**: Пользователь может войти в систему
+**Independent Test**: Аутентификация через POST /api/auth/login
+
+### Implementation for User Story 2
+- [ ] T011 [P] [US2] Create Session model in src/models/session.ts
+- [ ] T012 [US2] Implement AuthService in src/services/auth.ts
+- [ ] T013 [US2] Create POST /api/auth/login endpoint
+
+## Phase 5: User Story 3 - Профиль (P3)
+...
+
+## Phase N: Polish & Cross-Cutting Concerns
+- [ ] T050 [P] Обновить документацию
+- [ ] T051 Рефакторинг кода
 ```
 
-**Выходные файлы:**
-- `tasks.md` - упорядоченный список задач с зависимостями
+6. **Помечает параллельные задачи [P]:**
+   - Разные файлы + нет зависимостей = `[P]`
+   - T007, T008 НЕ параллельны (T008 зависит от T007)
+   - T007, T011 параллельны (разные stories, разные файлы)
+
+7. **Создаёт граф зависимостей:**
+```markdown
+## Dependencies & Execution Order
+
+### Phase Dependencies
+- Setup (Phase 1): Без зависимостей
+- Foundational (Phase 2): Зависит от Setup - БЛОКИРУЕТ все stories
+- User Stories (Phase 3+): Зависят от Foundational
+  - US1, US2, US3 могут выполняться параллельно
+
+### Parallel Opportunities
+- После Foundational: все stories параллельно
+- Внутри story: все модели с [P] параллельно
+```
+
+**Выходной файл:**
+- `tasks.md` - упорядоченный список задач с:
+  - Task IDs (T001, T002...)
+  - Story labels ([US1], [US2], [US3])
+  - Parallel markers ([P])
+  - Точные пути к файлам
+  - Граф зависимостей
+
+**ВАЖНО:** tasks.md генерируется ИИ АВТОМАТИЧЕСКИ, НО:
+- Основывается на шаблоне `.specify/templates/tasks-template.md`
+- Использует данные из `plan.md` и `spec.md`
+- Может быть создан вручную пользователем, если нужно
 
 ---
 
 #### Шаг 3: Выполнение (`/speckit.implement`)
 
 **Входные файлы:**
-- `tasks.md` - список задач
+- `tasks.md` - список задач (ОБЯЗАТЕЛЬНО)
 - `plan.md` - технический план
 - `data-model.md`, `contracts/`, `research.md` - дизайн-документы
 - `.claude/agents/` - каталог специализированных агентов
@@ -225,6 +303,157 @@
 - `.claude/agents/` - специализированные агенты
 - `.claude/memory/agent-context.md` - контекст проекта для агентов
 
+**В этом варианте tasks.md НЕ создаётся** - используется только TodoWrite для UI
+
+---
+
+## Создание tasks.md: Три способа
+
+### 1. Автоматически через `/speckit.tasks` (РЕКОМЕНДУЕТСЯ)
+
+```bash
+# Шаг 1: Создать spec.md и plan.md
+/speckit.specify "Описание фичи"
+/speckit.plan
+
+# Шаг 2: Сгенерировать tasks.md автоматически
+/speckit.tasks
+```
+
+**ИИ создаёт tasks.md на основе:**
+- User stories из `spec.md` (P1, P2, P3...)
+- Архитектуры из `plan.md`
+- Сущностей из `data-model.md`
+- API из `contracts/`
+
+**Преимущества:**
+- Структурированный подход
+- Граф зависимостей автоматически
+- Задачи организованы по user stories
+- Готов к incremental delivery
+
+### 2. Вручную пользователем
+
+Пользователь может создать `tasks.md` самостоятельно:
+
+```markdown
+# Tasks: My Feature
+
+## Phase 1: Setup
+- [ ] T001 Create project structure
+- [ ] T002 Install dependencies
+
+## Phase 2: Implementation
+- [ ] T003 [P] Create User model in src/models/user.ts
+- [ ] T004 [P] Create Auth service in src/services/auth.ts
+- [ ] T005 Create API endpoint in src/api/users.ts
+```
+
+**Требования к формату:**
+- `- [ ]` - чекбокс (обязательно)
+- `[T001]` - Task ID (обязательно)
+- `[P]` - parallel marker (опционально)
+- `[US1]` - story label (опционально)
+- Точный путь к файлу в описании
+
+**Затем запустить:**
+```bash
+/speckit.implement
+```
+
+### 3. Частично вручную, частично ИИ
+
+Можно создать базовый tasks.md вручную, а затем попросить ИИ дополнить:
+
+```
+Пользователь: "У меня есть tasks.md с базовыми задачами.
+Добавь задачи для реализации User Story 2"
+
+ИИ:
+- Читает существующий tasks.md
+- Анализирует User Story 2 из spec.md
+- Добавляет новые задачи в правильном формате
+- Обновляет граф зависимостей
+```
+
+---
+
+## TodoWrite vs tasks.md
+
+### TodoWrite (UI для текущей сессии)
+
+**Что это:**
+- Встроенный инструмент Claude Code
+- UI-компонент для отображения прогресса
+- Временный чек-лист высокого уровня
+
+**Когда используется:**
+- В Main Pattern (без tasks.md)
+- В Health Workflows для фаз
+- Для отображения прогресса в реальном времени
+
+**Пример:**
+```typescript
+TodoWrite({
+  todos: [
+    { content: "Create User model", status: "completed", activeForm: "Creating User model" },
+    { content: "Create Auth service", status: "in_progress", activeForm: "Creating Auth service" },
+    { content: "Create API endpoint", status: "pending", activeForm: "Creating API endpoint" }
+  ]
+})
+```
+
+**Отображается в UI:**
+```
+✅ Create User model
+🔄 Create Auth service (Creating Auth service...)
+⏳ Create API endpoint
+```
+
+### tasks.md (постоянный файл проекта)
+
+**Что это:**
+- Markdown файл в репозитории
+- Детальный план реализации фичи
+- Организован по user stories
+- Коммитится в git
+
+**Когда используется:**
+- В SpecKit workflow (`/speckit.tasks` → `/speckit.implement`)
+- Для крупных фич с несколькими user stories
+- Когда нужен incremental delivery
+
+**Пример:**
+```markdown
+## Phase 3: User Story 1 - Registration (P1)
+
+**Goal**: User can register in the system
+**Independent Test**: Create user via POST /api/users
+
+- [ ] T007 [P] [US1] Create User model in src/models/user.ts
+- [ ] T008 [US1] Create UserService in src/services/user.ts
+- [ ] T009 [US1] Create POST /api/users endpoint in src/app/api/users/route.ts
+```
+
+**Обновляется после каждой задачи:**
+```markdown
+- [X] T007 [P] [US1] Create User model in src/models/user.ts
+  → Artifacts: [user.ts](src/models/user.ts), [user.schema.ts](src/schemas/user.schema.ts)
+```
+
+### Сравнение
+
+| Аспект | TodoWrite | tasks.md |
+|--------|-----------|----------|
+| **Тип** | UI-компонент | Markdown файл |
+| **Где** | Интерфейс Claude Code | Репозиторий проекта |
+| **Lifetime** | Текущая сессия | Постоянно (git) |
+| **Детализация** | Высокий уровень | Детальные задачи |
+| **Обновление** | Real-time в UI | После каждой задачи + commit |
+| **Формат** | JSON для TodoWrite tool | Markdown checklist |
+| **Использование** | Main Pattern (95%) | SpecKit workflow |
+| **Пример задачи** | "Implement authentication" | "Create AuthService in src/services/auth.ts" |
+
 ---
 
 ## Health Workflows Pattern (5% случаев)
@@ -295,6 +524,21 @@ User → Slash Command → L1 Orchestrator → Workers
 11. Повторяется для high, medium, low приоритетов
     ↓
 12. Финальная верификация и отчёт
+```
+
+**TodoWrite в Health Workflows:**
+
+```typescript
+// bug-orchestrator создаёт TodoWrite для фаз:
+TodoWrite({
+  todos: [
+    { content: "Phase 0: Pre-flight validation", status: "completed", activeForm: "..." },
+    { content: "Phase 1: Bug detection", status: "in_progress", activeForm: "Detecting bugs" },
+    { content: "Phase 2: Bug fixing - Critical", status: "pending", activeForm: "..." },
+    { content: "Phase 3: Bug fixing - High", status: "pending", activeForm: "..." },
+    { content: "Phase 4: Verification", status: "pending", activeForm: "..." }
+  ]
+})
 ```
 
 **Ключевые файлы:**
@@ -406,7 +650,7 @@ User → Slash Command → L1 Orchestrator → Workers
 │   ├── skills/                    # Reusable utilities
 │   │   ├── run-quality-gate/
 │   │   ├── validate-plan-file/
-│   │   └── ...
+│   │   └── format-todo-list/     # Форматирование для TodoWrite
 │   └── memory/
 │       ├── agent-context.md       # Контекст проекта для агентов
 │       └── constitution.md        # Принципы проекта
@@ -419,6 +663,26 @@ User → Slash Command → L1 Orchestrator → Workers
 │   │   └── backups/              # File backups
 │   └── archive/                  # Исторические запуски (auto-cleanup > 7 days)
 │
+├── .specify/                      # SpecKit framework
+│   ├── memory/
+│   │   └── constitution.md
+│   ├── templates/
+│   │   └── tasks-template.md     # ⭐ ШАБЛОН для генерации tasks.md
+│   └── scripts/bash/
+│       ├── check-prerequisites.sh
+│       ├── setup-plan.sh
+│       └── update-agent-context.sh
+│
+├── specs/                         # Feature specifications (per feature)
+│   └── [###-feature-name]/
+│       ├── spec.md               # User stories с приоритетами
+│       ├── plan.md               # Технический план
+│       ├── tasks.md              # ⭐ ГЕНЕРИРУЕТСЯ /speckit.tasks
+│       ├── research.md           # Технические решения
+│       ├── data-model.md         # Модель данных
+│       ├── quickstart.md         # Сценарии тестирования
+│       └── contracts/            # API контракты
+│
 ├── docs/
 │   ├── reports/                   # Permanent reports
 │   │   └── health/
@@ -429,60 +693,58 @@ User → Slash Command → L1 Orchestrator → Workers
 │       ├── AGENT-ORCHESTRATION.md
 │       └── ARCHITECTURE.md
 │
-├── .specify/                      # SpecKit framework
-│   ├── memory/
-│   │   └── constitution.md
-│   ├── templates/
-│   │   └── tasks-template.md
-│   └── scripts/bash/
-│       ├── check-prerequisites.sh
-│       ├── setup-plan.sh
-│       └── update-agent-context.sh
-│
 └── CLAUDE.md                      # ⭐ ГЛАВНЫЙ файл - правила оркестрации
 ```
 
 ---
 
-## Резюме: Что происходит когда пользователь ставит задачу?
+## Резюме: Создание и использование tasks.md
 
-### Сценарий 1: Сложная фича (через SpecKit)
+### Как tasks.md создаётся?
 
+**1. Автоматически (РЕКОМЕНДУЕТСЯ):**
+```bash
+/speckit.tasks
 ```
-1. /speckit.specify - создать spec.md из описания
-2. /speckit.plan - спланировать архитектуру → plan.md, data-model.md, contracts/
-3. /speckit.tasks - создать tasks.md из плана
-4. /speckit.implement - выполнить tasks.md пошагово
-   └─ Planning Phase → создать/назначить агентов
-   └─ Execution Loop → для каждой задачи: context → delegate → verify → commit
-```
+- ИИ читает `plan.md`, `spec.md`, `data-model.md`, `contracts/`
+- Использует шаблон `.specify/templates/tasks-template.md`
+- Генерирует tasks.md с:
+  - Задачами, организованными по user stories
+  - Task IDs, story labels, parallel markers
+  - Точными путями к файлам
+  - Графом зависимостей
 
-### Сценарий 2: Простая задача
+**2. Вручную:**
+- Пользователь создаёт tasks.md самостоятельно
+- Следует формату: `- [ ] [T001] [P?] [US1?] Description with path/to/file.ts`
+- Затем запускает `/speckit.implement`
 
-```
-1. Читаю CLAUDE.md и контекст
-2. Создаю TodoWrite список
-3. Gather context для каждой todo
-4. Delegate to subagent ИЛИ execute directly (если тривиальная)
-5. Verify результаты
-6. Commit через /push patch
-```
+**3. Смешанно:**
+- Базовый tasks.md вручную
+- ИИ дополняет по запросу
 
-### Сценарий 3: Health workflow
+### Когда tasks.md используется?
 
-```
-1. /health-bugs
-2. Command → bug-orchestrator → план
-3. Command → bug-hunter → отчёт
-4. Command → bug-orchestrator → валидация
-5. Command → bug-fixer → фикс
-6. Повтор для разных приоритетов
-7. Финальный отчёт
-```
+- **В SpecKit workflow** - для крупных фич с user stories
+- **Для incremental delivery** - каждая story = отдельный деплой
+- **Для параллельной работы** - несколько разработчиков
 
-**Главные файлы на которые опирается система:**
-- `CLAUDE.md` - правила оркестрации (95% случаев)
-- `docs/Agents Ecosystem/AGENT-ORCHESTRATION.md` - health workflows (5% случаев)
-- `.claude/agents/` - специализированные агенты
-- `.claude/memory/agent-context.md` - контекст проекта
-- `.specify/memory/constitution.md` - принципы проекта
+### Когда tasks.md НЕ нужен?
+
+- Простые задачи без SpecKit
+- Используется только TodoWrite для UI
+- Health workflows (используют plan files вместо tasks.md)
+
+### TodoWrite vs tasks.md
+
+| | TodoWrite | tasks.md |
+|-|-----------|----------|
+| **Создаётся** | ИИ в коде через tool | `/speckit.tasks` ИЛИ вручную |
+| **Где** | UI Claude Code | Файл в репозитории |
+| **Формат** | JSON → UI чек-лист | Markdown checklist |
+| **Lifetime** | Сессия | Постоянно (git) |
+| **Когда** | Main Pattern, Health | SpecKit workflow |
+
+**Главная идея:**
+- **tasks.md** = постоянный детальный план фичи (файл в git)
+- **TodoWrite** = временный UI для отслеживания прогресса (UI в сессии)
